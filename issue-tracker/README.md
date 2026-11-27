@@ -31,14 +31,17 @@ issue-tracker/
 
 | Command | What it does |
 |---|---|
-| `build` / `list` | Rebuild `BOARD.md` and print the status, or one line per open ticket |
-| `show ID` / `search WORDS...` | Read one ticket, or search open and closed tickets |
-| `newid [N]` | Reserve ids for new tickets |
+| `init` / `build` / `list [--label L]` | Start a tracker; rebuild `BOARD.md` and print the status; one line per open ticket |
+| `show ID` / `search WORDS...` | Read one ticket, open or closed, with its checks and the commits that name it; search all tickets |
+| `new ...` | Create a ticket in one command, its `why` read from stdin and every time stamped by the tool |
+| `why ID --append\|--replace` / `note ID` | Grow or rewrite a `why`, or add a note, with the text on stdin (no shell-escaping trouble) |
+| `check ID N "how"` | Tick an acceptance item and record how it was verified; `close ... done` refuses while any is unticked |
 | `start ID` / `close ID done\|wont_do "resolution"` | Record what you're working on; close a ticket |
-| `set`, `add`, `remove`, `note` | Change fields, labels, dependencies, acceptance; add notes |
+| `set`, `add`, `remove` | Change fields, labels, dependencies, acceptance; `set ID blocked_on user` puts a ticket under "Waiting on you" |
+| `group LABEL` | Give a label its own table on the board |
 | `lesson` / `lesson-rm` | Keep the lessons list |
 
-The board is always rebuilt in full from the ticket files, never patched, so it can't drift. Its order is fixed and written at the top of the script: priority, then how many open tickets each one unblocks, then oldest first. Writing a ticket's `why` stays a careful job for Claude; the tool won't set it from the command line.
+Claude never hand-writes ticket files, so their shape and timestamps are always right. The board is always rebuilt in full from the ticket files, never patched, so it can't drift. Its order is fixed and written at the top of the script: priority, then how many open tickets each one unblocks, then oldest first. Writing a ticket's `why` stays a careful job for Claude: the tool takes care of the mechanics, not the reasoning.
 
 **The hooks.** Instructions are requests; hooks always run.
 - *Session start*: in a repo with `.tracker/`, the board is rebuilt and Claude gets a short briefing and the current status, so every session starts knowing where the project stands.

@@ -23,7 +23,7 @@ Everything lives in the project root under `.tracker/`:
   closed/          # one file per CLOSED ticket (done or wont_do)
 ```
 
-To start a tracker in a new repo, create `.tracker/meta.json` with `project`, `prefix` (such as `"ISS-"`), `"next_id": 1`, `"closed_count": 0`, `"current": null`, `"recent_closed": []`, `"lessons": []`, then run `build`.
+To start a tracker in a new repo, run the tool's `init --project NAME --prefix ISS-` (pick the prefix with the user).
 
 ## The tracker tool
 
@@ -37,21 +37,32 @@ Don't call `python3` or `python` directly: on some machines those are stubs that
 
 | Command | Use it to |
 |---|---|
-| `build` | Rebuild BOARD.md and print the status (now, ready, blocked, warnings) |
-| `list` | See every open ticket as one line: id, priority, status, title, labels, waits, unblocks |
-| `show ID` | Read one ticket, open or closed, including its why and notes |
+| `build` | Rebuild BOARD.md and print the status (waiting on you, now, ready, blocked, warnings) |
+| `list [--label L]` | See open tickets as one line each: id, priority, status, title, labels, waits, unblocks |
+| `show ID` | Read one ticket, open or closed: its why, notes, acceptance checks, and the commits that name it |
 | `search WORDS...` | Find tickets, open and closed, that contain all the words; one line each plus where it matched |
-| `newid [N]` | Reserve the next N ids before writing new ticket files |
+| `new --title T --priority P [options]` | Create a ticket, with its `why` on stdin (see below) |
+| `why ID --append\|--replace` | Add to or rewrite a `why`, text on stdin; replace keeps the old one in the history |
+| `note ID ["text"]` | Add a dated note to an open or closed ticket; with no text, read it from stdin |
+| `check ID N "how it was checked"` | Tick acceptance item N, recording how it was verified |
 | `start ID` | Record that the user is working on ID |
-| `close ID done\|wont_do "resolution"` | Close a ticket: moves it to `closed/`, updates meta.json |
-| `set ID FIELD VALUE [...]` | Change title, description, priority, type, status (backlog/todo/blocked) or blocked_reason |
+| `close ID done\|wont_do "resolution"` | Close a ticket: moves it to `closed/`, updates meta.json. Refuses `done` while acceptance items are unchecked |
+| `set ID FIELD VALUE [...]` | Change title, description, priority, type, status (backlog/todo/blocked), blocked_reason or blocked_on |
 | `add ID FIELD VALUE` / `remove ID FIELD VALUE` | Change labels, depends_on or acceptance (remove acceptance by number or text) |
-| `note ID "text"` | Add a dated note, to an open or a closed ticket |
+| `group LABEL` / `ungroup LABEL` | Give a label its own table on the board, for labels the project wants seen together |
 | `lesson "text"` / `lesson-rm N` | Add or drop an entry in meta.json's lessons |
 
-**Context rule: work from the tool's output, not the files.** Don't read ticket files, `meta.json` or `BOARD.md` to find something out; `list`, `show`, `search` and the status lines answer it in a fraction of the context. Open a ticket file only to write or rework its `why`, which the tool deliberately won't set from the command line. Use `search` before reading anything in `closed/`.
+`new` takes `--type` (default task), `--status todo|backlog|blocked` (default todo), `--description`, `--depends A,B`, `--labels a,b`, `--accept "item"` (repeat for each item), and for blocked tickets `--blocked-reason` and `--blocked-on`. Pass long text (a `why`, a long note) on stdin through a quoted heredoc, so quotes and apostrophes need no escaping:
 
-Every command that changes something rebuilds the board in full. **Never write or patch BOARD.md yourself, and never write your own builder.** Read the `WARNING` lines the tool prints and act on them. The tool checks the mechanics (valid priorities, existing dependencies, no cycles); priorities, the `why`, acceptance checks and lessons are your judgment.
+```
+bash ".../py.sh" ".../tracker.py" .tracker new --title "Re-make Short 9" --priority P1 --accept "Short 9 renders" <<'EOF'
+Why it's worth doing, as many paragraphs as it takes.
+EOF
+```
+
+**Context rule: work from the tool's output, not the files.** Don't read ticket files, `meta.json` or `BOARD.md` to find something out; `list`, `show`, `search` and the status lines answer it in a fraction of the context. Use `search` before anything in `closed/`, and `show` to read one ticket.
+
+**Never write a ticket file, `meta.json` or BOARD.md by hand.** The tool creates and changes them, stamps every time from the clock, and rebuilds the board in full after each change, so the shape and the times are always right. Read the `WARNING` lines it prints and act on them. The tool checks the mechanics (valid priorities, existing dependencies, no cycles, checked acceptance); priorities, the `why`, how something was verified, and lessons are your judgment.
 
 **If the tool can't run** (`py.sh` reports no Python, or this skill's files are missing), say so and wait. Don't improvise a replacement and don't edit `.tracker/` by hand: a ticket written in the wrong shape still reads as a ticket, so nobody finds out until the reasoning they needed is a sentence long.
 
@@ -72,6 +83,8 @@ A ticket file (`open/SM-7.json`):
   "acceptance": ["Concrete, checkable done-condition"],
   "labels": [],
   "blocked_reason": null,
+  "blocked_on": "user | someone or something else (only while blocked)",
+  "checked": [{"item": "the acceptance text", "at": "...", "how": "how it was verified"}],
   "resolution": null,
   "notes": [],
   "history": [],
@@ -79,6 +92,8 @@ A ticket file (`open/SM-7.json`):
   "updated": "2026-11-13T13:35"
 }
 ```
+
+This shows the shape `show` reads back; you never write it yourself.
 
 Priorities say how much a ticket matters, not what happens next.
 **P0** is broken or blocking everything else. **P1** is important.
@@ -103,30 +118,32 @@ A ticket read six weeks later is read for its `why`. What made this worth openin
 **When the user gives new work:**
 1. Split it into tickets, each roughly one sitting of work with clear acceptance criteria. Vague asks become a `spike` ticket to investigate first.
 2. Check for duplicates and overlap with `list` and `search`. Merge or link instead of adding near-copies.
-3. Reserve ids with `newid`, then write each ticket to `open/` as a complete file with its `why` written out properly. This is the step worth spending time on.
-4. Set `depends_on` only where one ticket truly needs another finished first. Assign priority by urgency and by how much other work the ticket unblocks. New tickets start as `todo`, or `backlog` if the user said "someday" or "later".
-5. Run `build`, then reply with a short summary: the tickets you created, and what is now open that wasn't before.
+3. Create each one with `new`, its `why` written out properly on stdin. This is the step worth spending time on; the one-command form exists to take the mechanics off your hands, not to make the `why` shorter.
+4. Set `--depends` only where one ticket truly needs another finished first. Assign priority by urgency and by how much other work the ticket unblocks. New tickets start as `todo`, or `backlog` if the user said "someday" or "later".
+5. Reply with a short summary: the tickets you created, and what is now open that wasn't before.
 
 **What is being worked on:**
 - **The user chooses.** When they say what they're working on, run `start ID`. Never start something because you concluded it was next.
 - Only one ticket is `in_progress` at a time; `start` puts any other back to `todo`.
 - When asked what is ready, give the `Ready:` line from the status. It is already in board order. That's an answer to a question, not a decision.
 - If the tool warns that a dependency was closed as won't do, tell the user and ask whether to drop the dependency or rescope the ticket.
-- Unmet dependencies keep a ticket `todo`. Use `blocked` only for outside blockers (waiting on the user, an API key, a decision), with a `blocked_reason`.
+- Unmet dependencies keep a ticket `todo`. Use `blocked` only for outside blockers (waiting on the user, an API key, a decision), with a `blocked_reason` that says what's needed. **When the user is the one who has to act** (re-record something, restart a server, make a decision), also `set ID blocked_on user`: the board and the session briefing then list it under "Waiting on you", the most useful line at the start of a session. For anyone else, `blocked_on` names who or what.
 
 **While working:**
 - `note` anything worth remembering: approaches that failed and why, decisions made, gotchas. If it matters beyond this ticket, also add a one-line `lesson`. Keep 15 lessons at most; when the tool lists them, merge or drop stale ones.
 - New problems found along the way become new tickets (`bug` for breakage) instead of quietly growing the current one.
 
-**Closing:** for `done`, check each acceptance item first and add any final notes. Then `close ID done "one-line resolution"` (or `wont_do`), commit, and stop. What happens next is the user's call.
+**Closing:** for `done`, verify each acceptance item and record it with `check ID N "how it was checked"`: what you ran, looked at or measured, not just "works". `close` refuses `done` while any item is unchecked. If one truly can't be verified, close with `--unchecked-ok` and say so in the resolution. Add any final notes, then `close ID done "one-line resolution"` (or `wont_do`), commit, and stop. What happens next is the user's call.
 
-**Reopening:** if a closed ticket turns out to be broken, open a new `bug` ticket that references it. Find the old one with `search` and read it with `show` only if its notes will help.
+**Reopening:** if a closed ticket turns out to be broken, open a new `bug` ticket that references it. Find the old one with `search`; `show` gives its notes and the commits that touched it.
+
+**"When did we do that, and why?":** `search` for it, then `show` the ticket: its `why`, its checks, and its commits answer it.
 
 **Status ("where are we", "what's next"):** run `build` and answer from its output in 2-4 lines: what's current, what's ready, anything blocked, and done/total. Point to BOARD.md for the full picture.
 
 ## Housekeeping
 
-- IDs only ever go up. Get them from `newid`; never reuse one.
-- When you write or rework a ticket file (new tickets, a `why`), read it first if it exists, write complete, valid JSON, then run `build`.
+- IDs only ever go up and come from the tool; never reuse one.
+- Labels the project wants seen together (per its CLAUDE.md) get `group LABEL` once; their to-do and backlog tickets then share a table on the board.
 - An old `.tracker/build_board.py` from before this plugin is obsolete; tell the user it can be deleted.
 - Don't narrate tracker upkeep. Mention it only when tickets are created or closed, or when the plan changes.
