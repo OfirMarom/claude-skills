@@ -1,0 +1,23 @@
+{
+  "name": "ofir-skills",
+  "description": "Claude Code plugins by Ofir Marom",
+  "owner": { "name": "Ofir Marom" },
+  "plugins": [
+    {
+      "name": "issue-tracker",
+      "source": "./issue-tracker",
+      "description": "Self-managed project tracker: tickets with their why, a script-built board, and a hook that ties every commit to a ticket"
+    },
+    {
+      "name": "utilitymax",
+      "source": "./utilitymax",
+      "description": "Turn a multi-objective task into a formal UtilityMax prompt"
+    },
+    {
+      "name": "utilitymax-search",
+      "source": "./utilitymax-search",
+      "description": "Find the best creative or strategic candidate with UtilityMax search and blind subagent judging",
+      "dependencies": ["utilitymax"]
+    }
+  ]
+}

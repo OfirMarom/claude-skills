@@ -16,11 +16,25 @@ Finds the best creative or strategic candidate (a post, a title, a video concept
 
 ### [Issue Tracker](issue-tracker/README.md)
 
-Keeps a self-managed project tracker in `.tracker/`: tickets with priorities, dependencies and the reasoning behind them, plus a readable board. Claude maintains the record; you decide what gets worked on. Standalone.
+Keeps a self-managed project tracker in `.tracker/`: tickets with priorities, dependencies and the reasoning behind them, plus a readable board. Claude maintains the record; you decide what gets worked on. Ships a script and hooks, so it installs as a Claude Code plugin only. Standalone.
 
 ## Installation
 
-Each skill is a folder containing a `SKILL.md`. Install only the ones you want, but remember `utilitymax-search` needs `utilitymax`.
+### Claude Code plugins (recommended)
+
+This repo is a plugin marketplace. Add it once, then install what you want:
+
+```
+/plugin marketplace add OfirMarom/claude-skills
+/plugin install issue-tracker@ofir-skills
+/plugin install utilitymax-search@ofir-skills   # brings utilitymax with it
+```
+
+Pick **project** scope to turn a plugin on for everyone who works in a repository. Run `/plugin marketplace update ofir-skills` to pick up changes.
+
+### Single-file skills
+
+`utilitymax` and `utilitymax-search` are each a folder containing a `SKILL.md`, so they can also be installed as plain skills. Install only the ones you want, but remember `utilitymax-search` needs `utilitymax`. `issue-tracker` isn't available this way: it needs its script and hooks.
 
 ### Claude.ai
 
@@ -35,7 +49,7 @@ curl -o <skill>.md https://raw.githubusercontent.com/OfirMarom/claude-skills/mai
 Make skills available across all projects. Edit the list to the skills you want:
 
 ```bash
-for s in utilitymax utilitymax-search issue-tracker; do
+for s in utilitymax utilitymax-search; do
   mkdir -p ~/.claude/skills/$s
   curl -o ~/.claude/skills/$s/SKILL.md \
     https://raw.githubusercontent.com/OfirMarom/claude-skills/main/$s/SKILL.md
@@ -47,7 +61,7 @@ done
 Scope skills to a single repo:
 
 ```bash
-for s in utilitymax utilitymax-search issue-tracker; do
+for s in utilitymax utilitymax-search; do
   mkdir -p .claude/skills/$s
   curl -o .claude/skills/$s/SKILL.md \
     https://raw.githubusercontent.com/OfirMarom/claude-skills/main/$s/SKILL.md
@@ -59,9 +73,11 @@ done
 ```
 claude-skills/
   README.md                  # this file
+  .claude-plugin/
+    marketplace.json         # makes the repo installable with /plugin
   utilitymax/                # SKILL.md + README.md
   utilitymax-search/         # SKILL.md + README.md
-  issue-tracker/             # SKILL.md + README.md
+  issue-tracker/             # plugin: SKILL.md, scripts/, hooks/, README.md
 ```
 
 ## License

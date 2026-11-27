@@ -1,0 +1,9 @@
+{
+  "name": "issue-tracker",
+  "displayName": "Issue Tracker",
+  "description": "A self-managed project tracker in .tracker/: tickets with their reasoning, a board rebuilt by script, and hooks that keep every commit tied to a ticket.",
+  "author": { "name": "Ofir Marom" },
+  "repository": "https://github.com/OfirMarom/claude-skills",
+  "license": "MIT",
+  "keywords": ["issue-tracker", "tickets", "project-management"]
+}
