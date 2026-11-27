@@ -64,6 +64,39 @@ def session_start(data):
     return 0
 
 
+GIT_COMMIT = re.compile(r"\bgit((?:\s+(?:-C|-c)\s+(?:\"[^\"]*\"|'[^']*'|\S+)|\s+--?[\w-]+(?:=\S+)?)*)\s+commit\b")
+CD = re.compile(r"(?:^|[;&|(]|\bthen|\bdo)\s*(?:cd|pushd)\b(?:\s+(\"[^\"]*\"|'[^']*'|[^\s;&|)]+))?")
+DASH_C = re.compile(r"-C\s+(\"[^\"]*\"|'[^']*'|\S+)")
+
+
+def to_native(path, nt=None):
+    """Git Bash spells C:\\x as /c/x; turn that back into a path Python can open."""
+    nt = os.name == "nt" if nt is None else nt
+    path = path.strip("\"'")
+    m = re.match(r"^/([a-zA-Z])(/.*)?$", path)
+    if nt and m:
+        return f"{m.group(1).upper()}:{m.group(2) or '/'}"
+    return os.path.expanduser(path)
+
+
+def commit_dir(cmd, cwd, nt=None):
+    """The directory `git commit` runs in: cwd, then each cd/pushd before the
+    commit in order, then any `git -C X`. Falls back to cwd when there's neither."""
+    m = GIT_COMMIT.search(cmd)
+    if not m:
+        return Path(cwd or ".")
+    d = Path(to_native(cwd or ".", nt))
+    for c in CD.finditer(cmd[:m.start()]):
+        target = c.group(1)
+        if target in (None, "~"):
+            d = Path(os.path.expanduser("~"))
+        elif target != "-":
+            d = d / to_native(target, nt)
+    for c in DASH_C.finditer(m.group(1) or ""):
+        d = d / to_native(c.group(1), nt)
+    return d
+
+
 def commit_message(cmd, cwd):
     """The text to search for a ticket id: the inline message, or the -F file."""
     m = re.search(r"(?:-F|--file)[ =](\"[^\"]+\"|'[^']+'|\S+)", cmd)
@@ -81,8 +114,8 @@ def pre_commit(data):
     cmd = (data.get("tool_input") or {}).get("command") or ""
     if not re.search(r"\bgit\b[^;&|]*\bcommit\b", cmd):
         return 0
-    cwd = data.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR")
-    root = find_tracker(cwd)
+    cwd = str(commit_dir(cmd, data.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR")))
+    root = find_tracker(cwd)  # the tracker of the repo the commit lands in
     if not root:
         return 0
     if "--no-edit" in cmd or not re.search(r"(?:\s-[a-zA-Z]*m|--message|\s-F|--file)\b", cmd):

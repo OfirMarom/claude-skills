@@ -47,7 +47,9 @@ Claude never hand-writes ticket files, so their shape and timestamps are always 
 - *Session start*: in a repo with `.tracker/`, the board is rebuilt and Claude gets a short briefing and the current status, so every session starts knowing where the project stands.
 - *Before `git commit`*: a commit whose message names no existing ticket is blocked, and Claude is told to open or find one. `[no-ticket]` in the message lets a commit through on purpose.
 
-Outside a repo with a `.tracker/` folder, both hooks do nothing.
+Outside a repo with a `.tracker/` folder, both hooks do nothing. The commit check reads the tracker of the repo the commit runs in, following `cd` and `git -C`, so committing to a neighbouring repo checks that repo's tickets.
+
+Tests for the commit check: `python tests/test_hook.py` (standard library only).
 
 ## How It Stores Things
 
